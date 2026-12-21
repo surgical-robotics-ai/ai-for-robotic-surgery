@@ -5,7 +5,7 @@ Requires: numpy, matplotlib, opencv-python-headless
     pip install numpy matplotlib opencv-python-headless
 
 Usage:
-    python view_recording.py path/to/dvrk-004-001              # folder with <name>_sync.json
+    python view_recording.py path/to/dvrk-004-001              # recording folder
     python view_recording.py path/to/dvrk-004-001/dvrk-004-001_sync.json
     python view_recording.py path/to/dvrk-004-001 --frame 1500 --save snapshot.png   # no window
 
@@ -18,6 +18,7 @@ Controls:
 """
 
 import argparse
+import csv
 import json
 import sys
 import time
@@ -61,15 +62,19 @@ class Video:
 
 
 def load_recording(path):
+    """Read <name>_sync.json (one entry per frame) and open <name>_left.mp4 / <name>_right.mp4.
+
+    The peg count is read from recordings.csv if it is in the recording's folder or its parent."""
     path = Path(path)
-    if path.is_dir():
-        found = sorted(path.glob("*_sync.json"))
-        if not found:
-            sys.exit(f"no *_sync.json in {path}")
-        path = found[0]
-    sync = json.loads(path.read_text())
-    frames = sync["frames"]
-    t = np.array([f["t_s"] for f in frames])
+    if path.is_file():
+        path = path.parent
+    found = sorted(path.glob("*_sync.json"))
+    if not found:
+        sys.exit(f"no *_sync.json in {path}")
+    name = found[0].name[:-len("_sync.json")]
+    frames = json.loads(found[0].read_text())
+    ts = np.array([f["ts_ns"] for f in frames], dtype=np.int64)
+    t = (ts - ts[0]) / 1e9  # seconds since the first frame
     pos = {}
     for arm in ARMS:
         xyz = np.full((len(frames), 3), np.nan)
@@ -78,11 +83,19 @@ def load_recording(path):
             if cp is not None:
                 xyz[i] = cp["position"]
         pos[arm] = xyz * 1000.0  # m -> mm
-    videos = {side: Video(path.parent / sync["videos"][side]["file"]) for side in ("left", "right")}
+    videos = {side: Video(path / f"{name}_{side}.mp4") for side in ("left", "right")}
     for side, v in videos.items():
         if v.n_frames != len(frames):
             print(f"warning: {side} video has {v.n_frames} frames, JSON has {len(frames)}", file=sys.stderr)
-    return sync, t, pos, videos
+    info = {"recording": name, "platform": name.split("-")[0], "pegs": None}
+    for csv_path in (path / "recordings.csv", path.parent / "recordings.csv"):
+        if csv_path.exists():
+            with open(csv_path) as f:
+                row = next((r for r in csv.DictReader(f) if r["name"] == name), None)
+            if row and row.get("pegs"):
+                info["pegs"] = row["pegs"]
+            break
+    return info, t, pos, videos
 
 
 class Viewer:
@@ -92,7 +105,7 @@ class Viewer:
         self.i = 0
         self.playing = False
         self.speed = 1.0
-        fps = sync["videos"]["left"].get("nominal_fps") or 30
+        fps = (len(t) - 1) / (t[-1] - t[0]) if len(t) > 1 else 30
         self.timer_ms = int(max(1000 / min(fps, 30), 33))
 
         self.fig = plt.figure(figsize=(13, 9))
@@ -107,7 +120,7 @@ class Viewer:
 
         self.cursors, self.dots, self.plot_axes = [], [], []
         for col, arm in enumerate(ARMS):
-            frame_id = sync["topics"].get(f"/{arm}/measured_cp", {}).get("frame_id", "")
+            frame_id = {"dvrk": "ECM", "ambf": f"{arm.lower()}/baselink"}.get(sync["platform"], "")
             for row, (axis, color) in enumerate(zip(AXES, COLORS)):
                 ax = self.fig.add_subplot(gs[1 + row, col], sharex=self.plot_axes[0] if self.plot_axes else None)
                 ax.plot(t, pos[arm][:, row], color=color, lw=1)
@@ -249,7 +262,7 @@ class Viewer:
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("recording", help="recording folder (with <name>_sync.json) or the _sync.json file")
+    p.add_argument("recording", help="recording folder, or its <name>_sync.json")
     p.add_argument("--frame", type=int, default=0, help="frame to show first")
     p.add_argument("--save", help="save the view of --frame to this image file and exit (no window)")
     args = p.parse_args()
