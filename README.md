@@ -24,6 +24,16 @@ cd data && unzip dvrk-004-001.zip
 
 Run `./scripts/zenodo_download.bash -h` for options. To download all recordings, use `./scripts/zenodo_batch_download.bash data/`.
 
+Each zip contains:
+
+| File | Content |
+|---|---|
+| `<name>_left.mp4` | Left camera video (H.264, CRF 18: near lossless) |
+| `<name>_right.mp4` | Right camera video, same frames and timestamps as left |
+| `<name>_video_ts.csv` | Timestamp of every frame. Required to sync with robot data  |
+| `<name>_sync.json` | Sampled robot data for each video frame |
+| `<name>_signals/` | ROS 2 bag (MCAP) with all original robot messages |
+
 ## Install
 
 There are two ways to explore a recording downloaded from Zenodo. Both use the same Python packages:
@@ -43,7 +53,7 @@ Two alternatives to explore data are provided.
 ### 1. Python only: `view_recording.py`
 
 Plays the left and right videos with the x, y, z
-position of PSM1 and PSM2 from `<name>_sync.json` and `<name>_topics_header.json`, with play/pause, frame stepping and a slider.
+position of PSM1 and PSM2 from `<name>_sync.json`, with play/pause, frame stepping and a slider.
 
 ```bash
 python scripts/view_recording.py path/to/dvrk-004-001
