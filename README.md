@@ -66,6 +66,7 @@ to pause (space), change speed (`--rate`, arrow keys), start later (`--start-off
 (`--loop`). Meanwhile, the same topics are available to any other ROS 2 node.
 
 ```bash
+# WARNING: Source ros jazzy in every terminal and activate your python venv
 # Terminal 1: the GUI (waits for /clock)
 python scripts/replay_with_bag.py path/to/dvrk-004-001
 # Terminal 2: the bag drives the GUI
