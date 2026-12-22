@@ -1,3 +1,3 @@
-numpy
+numpy>=1.26
 matplotlib
-opencv-python-headless
+opencv-python-headless<4.12   # 4.12+ requires numpy>=2; ROS 2 Jazzy (Ubuntu 24.04) ships numpy 1.26
