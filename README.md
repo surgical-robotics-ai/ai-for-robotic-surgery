@@ -15,45 +15,43 @@ time limit, on a physical **dVRK** and in the **AMBF** simulator.
 
 ## Data
 
+Each recording is one zip on [Zenodo](https://zenodo.org/records/25463017). See [available data](docs/available_data.md) for the list of recordings and their transferred pegs. Download one with:
+
+```bash
+./scripts/zenodo_download.bash dvrk-004-001.zip data/   # file name as listed on the Zenodo page
+cd data && unzip dvrk-004-001.zip
+```
+
+Run `./scripts/zenodo_download.bash -h` for options. To download all recordings, use `./scripts/zenodo_batch_download.bash data/`.
+
 ## Install
 
 There are two ways to explore a recording downloaded from Zenodo. Both use the same Python packages:
 
 ```bash
-python3 -m venv .venv            # on a ROS 2 computer: python3 -m venv --system-site-packages .venv
+python3 -m venv .venv            
 source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-The ROS 2 replay also needs a ROS 2 install (tested target: Ubuntu 24.04 + Jazzy). Create the venv with
-`--system-site-packages` so it can see `rclpy` and the ROS messages, and source ROS first
-(`source /opt/ros/jazzy/setup.bash`). If no plot window opens on Ubuntu, install Tk:
-`sudo apt install python3-tk`.
+The ROS 2 replay also needs a ROS 2 install (tested target: Ubuntu 24.04 + Jazzy). 
 
 ## Scripts
 
-### 1. Without ROS 2: `view_recording.py`
+Two alternatives to explore data are provided.
 
-Works on any computer (macOS, Linux, Windows). Plays the left and right videos with the x, y, z
+### 1. Python only: `view_recording.py`
+
+Plays the left and right videos with the x, y, z
 position of PSM1 and PSM2 from `<name>_sync.json` and `<name>_topics_header.json`, with play/pause, frame stepping and a slider.
 
 ```bash
 python scripts/view_recording.py path/to/dvrk-004-001
 ```
 
-| Key | Action |
-|---|---|
-| space | play / pause |
-| left / right | previous / next frame (shift: 10 frames) |
-| up / down | faster / slower playback |
-| home / end | first / last frame |
-| click a plot | jump to that time |
-
 ### 2. With ROS 2: `replay_with_bag.py`
 
-The GUI is driven by `ros2 bag play` of the recording's `<name>_signals` bag: one camera video
-follows the bag's `/clock`, and the position of one arm is plotted as the messages arrive
-(default: left camera and PSM1; change with `--camera right` and `--arm PSM2`). Use the bag player
+The GUI is driven by `ros2 bag play` of the recording's `<name>_signals` bag. Use the bag player
 to pause (space), change speed (`--rate`, arrow keys), start later (`--start-offset`) or loop
 (`--loop`). Meanwhile, the same topics are available to any other ROS 2 node.
 
